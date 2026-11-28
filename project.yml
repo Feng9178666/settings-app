@@ -1,0 +1,51 @@
+name: SettingsApp
+options:
+  bundleIdPrefix: com.lxp
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "18.0"
+    SWIFT_STRICT_CONCURRENCY: minimal
+    ENABLE_USER_SCRIPT_SANDBOXING: "NO"
+
+targets:
+  SettingsApp:
+    type: application
+    platform: iOS
+    deploymentTarget: "18.0"
+    sources:
+      - path: SettingsApp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lxp.systemsettings
+        PRODUCT_NAME: SettingsApp
+        MARKETING_VERSION: "2.1.0"
+        CURRENT_PROJECT_VERSION: "9"
+        GENERATE_INFOPLIST_FILE: "YES"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        INFOPLIST_KEY_CFBundleDisplayName: 设置
+        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: 用于统计照片和视频数量，与系统「关于本机」一致。
+        INFOPLIST_KEY_NSAppleMusicUsageDescription: 用于统计歌曲数量，与系统「关于本机」一致。
+        INFOPLIST_KEY_UILaunchScreen_Generation: "YES"
+        INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: "YES"
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGNING_ALLOWED: "NO"
+        CODE_SIGN_IDENTITY: ""
+
+schemes:
+  SettingsApp:
+    build:
+      targets:
+        SettingsApp: all
+    run:
+      config: Debug
+    archive:
+      config: Release
