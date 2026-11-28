@@ -278,6 +278,18 @@ enum AboutInfo {
         return String(format: "%.1f GB", gb)
     }
 
+    // MARK: 保修
+
+    /// 有保修时给一年后的日期，已过期给一年前的日期
+    static func warrantyDate(active: Bool) -> String {
+        let years = active ? 1 : -1
+        let date = Calendar.current.date(byAdding: .year, value: years, to: Date()) ?? Date()
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "yyyy年M月d日"
+        return formatter.string(from: date)
+    }
+
     static func formatted(_ count: Int) -> String {
         NumberFormatter.localizedString(from: NSNumber(value: count), number: .decimal)
     }

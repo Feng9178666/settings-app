@@ -11,6 +11,9 @@ struct AboutView: View {
 
     private var carriers: [String] { AboutInfo.carriers }
 
+    private let warrantyDateKey = "到期日期"
+    private let warrantyDateManualKey = "about.warrantyDateManual"
+
     var body: some View {
         List {
             Section {
@@ -23,14 +26,15 @@ struct AboutView: View {
 
             Section {
                 Button {
-                    warranty = (warranty == "有保修") ? "已过期" : "有保修"
-                    UserDefaults.standard.set(warranty, forKey: "about.warranty")
+                    toggleWarranty()
                 } label: {
                     rowView("保修", warranty)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .settingRowLayout(separatorLeading: 0)
+
+                editRow(warrantyDateKey, defaultWarrantyDate)
             }
 
             Section {
@@ -51,7 +55,13 @@ struct AboutView: View {
 
             Section {
                 editRow("主号", carriers.first ?? "—")
+            }
+
+            Section {
                 editRow("副号", carriers.count > 1 ? carriers[1] : "—")
+            }
+
+            Section {
                 editRow("IMEI", AboutInfo.imei)
                 editRow("IMEI2", AboutInfo.imei2)
                 editRow("MEID", AboutInfo.meid)
@@ -62,11 +72,36 @@ struct AboutView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task {
             counts = await MediaCounts.load()
+            ensureWarrantyDate()
         }
         .alert("修改\(editingKey ?? "")", isPresented: editingBinding) {
             TextField("", text: $editText)
             Button("保存") { saveEdit() }
             Button("取消", role: .cancel) { editingKey = nil }
+        }
+    }
+
+    // MARK: - 保修
+
+    private var defaultWarrantyDate: String {
+        overrides[warrantyDateKey] ?? AboutInfo.warrantyDate(active: warranty == "有保修")
+    }
+
+    private func toggleWarranty() {
+        warranty = (warranty == "有保修") ? "已过期" : "有保修"
+        UserDefaults.standard.set(warranty, forKey: "about.warranty")
+
+        let manual = UserDefaults.standard.bool(forKey: warrantyDateManualKey)
+        if !manual {
+            overrides[warrantyDateKey] = AboutInfo.warrantyDate(active: warranty == "有保修")
+            AboutOverrides.save(overrides)
+        }
+    }
+
+    private func ensureWarrantyDate() {
+        if overrides[warrantyDateKey] == nil {
+            overrides[warrantyDateKey] = AboutInfo.warrantyDate(active: warranty == "有保修")
+            AboutOverrides.save(overrides)
         }
     }
 
@@ -119,6 +154,9 @@ struct AboutView: View {
         guard let key = editingKey else { return }
         overrides[key] = editText
         AboutOverrides.save(overrides)
+        if key == warrantyDateKey {
+            UserDefaults.standard.set(true, forKey: warrantyDateManualKey)
+        }
         editingKey = nil
     }
 }
