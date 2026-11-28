@@ -232,10 +232,15 @@ enum AboutInfo {
 
     // MARK: 运营商 / 网络
 
-    static var carrierName: String? {
+    /// 主号、副号运营商名称
+    static var carriers: [String] {
         let info = CTTelephonyNetworkInfo()
         let providers = info.serviceSubscriberCellularProviders ?? [:]
-        return providers.values.compactMap { $0.carrierName }.first
+        var names: [String] = []
+        for name in providers.values.compactMap({ $0.carrierName }) where !names.contains(name) {
+            names.append(name)
+        }
+        return names
     }
 
     static var networkType: String? {
@@ -308,5 +313,19 @@ struct MediaCounts {
         }
 
         return result
+    }
+}
+
+// MARK: - 页面上手动改过的值
+
+enum AboutOverrides {
+    private static let key = "about.overrides"
+
+    static func load() -> [String: String] {
+        UserDefaults.standard.dictionary(forKey: key) as? [String: String] ?? [:]
+    }
+
+    static func save(_ values: [String: String]) {
+        UserDefaults.standard.set(values, forKey: key)
     }
 }

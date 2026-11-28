@@ -1,50 +1,61 @@
 import SwiftUI
 import UIKit
 
-/// 与系统「设置 → 通用 → 关于本机」一致的页面
+/// 「设置 → 通用 → 关于本机」：点任意一行可改里面的内容，保修那行点一下切换状态
 struct AboutView: View {
     @State private var counts = MediaCounts()
-    @State private var showRegulatoryModel = false
+    @State private var overrides: [String: String] = AboutOverrides.load()
+    @State private var warranty: String = UserDefaults.standard.string(forKey: "about.warranty") ?? "已过期"
+    @State private var editingKey: String?
+    @State private var editText = ""
+
+    private var carriers: [String] { AboutInfo.carriers }
 
     var body: some View {
         List {
             Section {
-                KeyValueRow(key: "名称", value: AboutInfo.deviceName)
-                KeyValueRow(key: "iOS 版本", value: AboutInfo.systemVersion)
-                KeyValueRow(key: "型号名称", value: AboutInfo.marketingName)
-                tapRow("型号号码", showRegulatoryModel ? AboutInfo.regulatoryModel : AboutInfo.modelNumber) {
-                    showRegulatoryModel.toggle()
-                }
-                copyRow("序列号", AboutInfo.serialNumber)
-                if let carrier = AboutInfo.carrierName {
-                    KeyValueRow(key: "载波", value: carrier)
-                }
-                if let network = AboutInfo.networkType {
-                    KeyValueRow(key: "网络", value: network)
-                }
+                editRow("名称", AboutInfo.deviceName)
+                editRow("iOS 版本", AboutInfo.systemVersion)
+                editRow("型号名称", AboutInfo.marketingName)
+                editRow("型号号码", AboutInfo.modelNumber)
+                editRow("序列号", AboutInfo.serialNumber)
             }
 
             Section {
-                KeyValueRow(key: "歌曲", value: counts.songs)
-                KeyValueRow(key: "视频", value: counts.videos)
-                KeyValueRow(key: "照片", value: counts.photos)
-                KeyValueRow(key: "应用程序", value: AboutInfo.applicationsCount)
-                KeyValueRow(key: "容量", value: AboutInfo.capacity)
-                KeyValueRow(key: "可用容量", value: AboutInfo.availableCapacity)
+                Button {
+                    warranty = (warranty == "有保修") ? "已过期" : "有保修"
+                    UserDefaults.standard.set(warranty, forKey: "about.warranty")
+                } label: {
+                    rowView("保修", warranty)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .settingRowLayout(separatorLeading: 0)
             }
 
             Section {
-                copyRow("无线局域网地址", AboutInfo.wifiAddress)
-                copyRow("蓝牙", AboutInfo.bluetoothAddress)
-                KeyValueRow(key: "调制解调器固件", value: AboutInfo.modemFirmware)
-                copyRow("SEID", AboutInfo.seid)
+                editRow("歌曲", counts.songs)
+                editRow("视频", counts.videos)
+                editRow("照片", counts.photos)
+                editRow("应用程序", AboutInfo.applicationsCount)
+                editRow("容量", AboutInfo.capacity)
+                editRow("可用容量", AboutInfo.availableCapacity)
             }
 
             Section {
-                copyRow("IMEI", AboutInfo.imei)
-                copyRow("IMEI2", AboutInfo.imei2)
-                copyRow("MEID", AboutInfo.meid)
-                copyRow("EID", AboutInfo.eid)
+                editRow("无线局域网地址", AboutInfo.wifiAddress)
+                editRow("蓝牙", AboutInfo.bluetoothAddress)
+                editRow("调制解调器固件", AboutInfo.modemFirmware)
+                editRow("SEID", AboutInfo.seid)
+            }
+
+            Section {
+                editRow("主号", carriers.first ?? "—")
+                editRow("副号", carriers.count > 1 ? carriers[1] : "—")
+                editRow("IMEI", AboutInfo.imei)
+                editRow("IMEI2", AboutInfo.imei2)
+                editRow("MEID", AboutInfo.meid)
+                editRow("EID", AboutInfo.eid)
             }
         }
         .navigationTitle("关于本机")
@@ -52,11 +63,16 @@ struct AboutView: View {
         .task {
             counts = await MediaCounts.load()
         }
+        .alert("修改\(editingKey ?? "")", isPresented: editingBinding) {
+            TextField("", text: $editText)
+            Button("保存") { saveEdit() }
+            Button("取消", role: .cancel) { editingKey = nil }
+        }
     }
 
     // MARK: - 行
 
-    private func baseRow(_ key: String, _ value: String) -> some View {
+    private func rowView(_ key: String, _ value: String) -> some View {
         HStack(spacing: 8) {
             Text(key)
                 .font(.system(size: 17))
@@ -70,25 +86,39 @@ struct AboutView: View {
         .frame(minHeight: RowMetrics.height)
     }
 
-    private func tapRow(_ key: String, _ value: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            baseRow(key, value)
+    private func editRow(_ key: String, _ defaultValue: String) -> some View {
+        let value = overrides[key] ?? defaultValue
+        return Button {
+            editText = value
+            editingKey = key
+        } label: {
+            rowView(key, value)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .settingRowLayout(separatorLeading: 0)
+        .contextMenu {
+            Button {
+                UIPasteboard.general.string = value
+            } label: {
+                Label("拷贝", systemImage: "doc.on.doc")
+            }
+        }
     }
 
-    private func copyRow(_ key: String, _ value: String) -> some View {
-        baseRow(key, value)
-            .contentShape(Rectangle())
-            .contextMenu {
-                Button {
-                    UIPasteboard.general.string = value
-                } label: {
-                    Label("拷贝", systemImage: "doc.on.doc")
-                }
-            }
-            .settingRowLayout(separatorLeading: 0)
+    // MARK: - 编辑
+
+    private var editingBinding: Binding<Bool> {
+        Binding(
+            get: { editingKey != nil },
+            set: { if !$0 { editingKey = nil } }
+        )
+    }
+
+    private func saveEdit() {
+        guard let key = editingKey else { return }
+        overrides[key] = editText
+        AboutOverrides.save(overrides)
+        editingKey = nil
     }
 }
