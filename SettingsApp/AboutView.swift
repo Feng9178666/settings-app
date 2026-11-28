@@ -7,6 +7,8 @@ struct AboutView: View {
     @State private var overrides: [String: String] = AboutOverrides.load()
     @State private var warrantyActive: Bool = UserDefaults.standard.object(forKey: "about.warrantyActive") as? Bool ?? false
     @State private var editTarget: EditTarget?
+    @State private var showAnnouncement = false
+    @AppStorage("announcement.shown") private var announcementShown = false
 
     private var carriers: [String] { AboutInfo.carriers }
     private let warrantyDateKey = "到期日期"
@@ -82,9 +84,24 @@ struct AboutView: View {
         }
         .navigationTitle("关于本机")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button {
+                } label: {
+                    Image(systemName: "chevron.left")
+                }
+            }
+        }
         .task {
             counts = await MediaCounts.load()
             ensureWarrantyDate()
+            if !announcementShown {
+                announcementShown = true
+                showAnnouncement = true
+            }
+        }
+        .sheet(isPresented: $showAnnouncement) {
+            AnnouncementView()
         }
         .navigationDestination(item: $editTarget) { target in
             EditValueView(title: target.title, text: editBinding(target))
@@ -211,20 +228,43 @@ private struct EditTarget: Identifiable, Hashable {
     let defaultValue: String
 }
 
-/// 修改页：只有返回、标题和输入框
+/// 修改页：只有返回、标题和输入框，进入即弹键盘，回车保存并退出
 struct EditValueView: View {
     let title: String
     @Binding var text: String
 
+    @FocusState private var focused: Bool
+    @Environment(\.dismiss) private var dismiss
+
     var body: some View {
         List {
-            TextField(title, text: $text)
-                .font(.system(size: 17))
-                .frame(minHeight: RowMetrics.height)
-                .settingRowLayout(separatorLeading: 0)
+            HStack(spacing: 8) {
+                TextField(title, text: $text)
+                    .font(.system(size: 17))
+                    .focused($focused)
+                    .submitLabel(.done)
+                    .onSubmit { dismiss() }
+
+                if !text.isEmpty {
+                    Button {
+                        text = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 17))
+                            .foregroundStyle(.tertiary)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .frame(minHeight: RowMetrics.height)
+            .settingRowLayout(separatorLeading: 0)
         }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
+        .task {
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            focused = true
+        }
     }
 }
 
@@ -287,5 +327,58 @@ struct CertificateTrustView: View {
         }
         .navigationTitle("证书信任设置")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// 首次进入的公告：只显示一次，关闭按钮 3 秒后才可点
+struct AnnouncementView: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var countdown = 3
+
+    var body: some View {
+        VStack(spacing: 22) {
+            Text("公告")
+                .font(.system(size: 20, weight: .semibold))
+
+            Text("此软件仅供娱乐 请勿用于诈骗和装大户😂\n官方群：210122716")
+                .font(.system(size: 17))
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+
+            VStack(spacing: 12) {
+                Button {
+                    if let url = URL(string: "https://qm.qq.com/q/WVEPSkVrKS") {
+                        UIApplication.shared.open(url)
+                    }
+                } label: {
+                    Text("进入交友群")
+                        .font(.system(size: 17, weight: .semibold))
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 50)
+                }
+                .buttonStyle(.borderedProminent)
+
+                Button {
+                    dismiss()
+                } label: {
+                    Text(countdown > 0 ? "关闭（\(countdown)）" : "关闭")
+                        .font(.system(size: 17))
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 50)
+                }
+                .buttonStyle(.bordered)
+                .disabled(countdown > 0)
+            }
+        }
+        .padding(.horizontal, 24)
+        .padding(.vertical, 28)
+        .presentationDetents([.height(300)])
+        .interactiveDismissDisabled(true)
+        .task {
+            while countdown > 0 {
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                countdown -= 1
+            }
+        }
     }
 }
