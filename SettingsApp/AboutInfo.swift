@@ -262,7 +262,7 @@ enum AboutInfo {
 
     static var capacity: String {
         let total = DeviceInfo.storage.total
-        guard total > 0 else { return "—" }
+        guard total > 0 else { return "0" }
         let gb = Double(total) / 1_000_000_000
         let rounded = (gb).rounded()
         if abs(gb - rounded) < 4 {
@@ -273,7 +273,7 @@ enum AboutInfo {
 
     static var availableCapacity: String {
         let free = DeviceInfo.storage.free
-        guard free > 0 else { return "—" }
+        guard free > 0 else { return "0" }
         let gb = Double(free) / 1_000_000_000
         return String(format: "%.1f GB", gb)
     }
@@ -335,9 +335,9 @@ enum AboutInfo {
 // MARK: - 歌曲 / 视频 / 照片统计（需要相册与媒体库权限）
 
 struct MediaCounts {
-    var songs = "—"
-    var videos = "—"
-    var photos = "—"
+    var songs = "0"
+    var videos = "0"
+    var photos = "0"
 
     static func load() async -> MediaCounts {
         var result = MediaCounts()

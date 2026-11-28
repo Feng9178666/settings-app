@@ -1,14 +1,12 @@
 import SwiftUI
 import UIKit
 
-/// 「设置 → 通用 → 关于本机」：点任意一行可改里面的内容，保修那行点进去切换状态和日期
+/// 「设置 → 通用 → 关于本机」：点任意一行进入修改页，直接改里面的内容
 struct AboutView: View {
     @State private var counts = MediaCounts()
     @State private var overrides: [String: String] = AboutOverrides.load()
     @State private var warrantyActive: Bool = UserDefaults.standard.object(forKey: "about.warrantyActive") as? Bool ?? false
-    @State private var editingKey: String?
-    @State private var editingTitle: String = ""
-    @State private var editText = ""
+    @State private var editTarget: EditTarget?
 
     private var carriers: [String] { AboutInfo.carriers }
     private let warrantyDateKey = "到期日期"
@@ -69,18 +67,17 @@ struct AboutView: View {
                 editRow("运营商锁", AboutInfo.carrierLock)
             }
 
-            Section("主号") {
-                editRow("网络", carriers.first ?? "—", key: "主号网络")
-                editRow("运营商", carrierLabel(0), key: "主号运营商")
-                editRow("IMEI", AboutInfo.groupedIMEI(AboutInfo.imei), key: "主号IMEI")
-                editRow("ICCID", AboutInfo.iccid, key: "主号ICCID")
-            }
+            simSections
 
-            Section("副号") {
-                editRow("网络", carriers.count > 1 ? carriers[1] : "—", key: "副号网络")
-                editRow("运营商", carrierLabel(1), key: "副号运营商")
-                editRow("IMEI2", AboutInfo.groupedIMEI(AboutInfo.imei2), key: "副号IMEI")
-                editRow("ICCID", AboutInfo.iccid2, key: "副号ICCID")
+            Section {
+                NavigationLink {
+                    CertificateTrustView()
+                } label: {
+                    Text("证书信任设置")
+                        .font(.system(size: 17))
+                        .frame(minHeight: RowMetrics.height)
+                }
+                .settingRowLayout(separatorLeading: 0)
             }
         }
         .navigationTitle("关于本机")
@@ -89,11 +86,42 @@ struct AboutView: View {
             counts = await MediaCounts.load()
             ensureWarrantyDate()
         }
-        .alert("修改\(editingTitle)", isPresented: editingBinding) {
-            TextField("", text: $editText)
-            Button("保存") { saveEdit() }
-            Button("取消", role: .cancel) { editingKey = nil }
+        .navigationDestination(item: $editTarget) { target in
+            EditValueView(title: target.title, text: editBinding(target))
         }
+    }
+
+    // MARK: - SIM 卡
+
+    @ViewBuilder
+    private var simSections: some View {
+        if carriers.count >= 2 {
+            Section("主号") {
+                editRow("网络", carriers[0], key: "主号网络")
+                editRow("运营商", carrierLabel(0), key: "主号运营商")
+                editRow("IMEI", AboutInfo.groupedIMEI(AboutInfo.imei), key: "主号IMEI")
+                editRow("ICCID", AboutInfo.iccid, key: "主号ICCID")
+            }
+
+            Section("副号") {
+                editRow("网络", carriers[1], key: "副号网络")
+                editRow("运营商", carrierLabel(1), key: "副号运营商")
+                editRow("IMEI2", AboutInfo.groupedIMEI(AboutInfo.imei2), key: "副号IMEI")
+                editRow("ICCID", AboutInfo.iccid2, key: "副号ICCID")
+            }
+        } else {
+            Section("正面 SIM 卡") {
+                editRow("网络", carriers.first ?? "0", key: "SIM网络")
+                editRow("运营商", carrierLabel(0), key: "SIM运营商")
+                editRow("IMEI", AboutInfo.groupedIMEI(AboutInfo.imei), key: "SIMIMEI")
+                editRow("ICCID", AboutInfo.iccid, key: "SIMICCID")
+            }
+        }
+    }
+
+    private func carrierLabel(_ index: Int) -> String {
+        guard carriers.count > index else { return "0" }
+        return "\(carriers[index]) \(AboutInfo.carrierVersion)"
     }
 
     // MARK: - 保修
@@ -124,11 +152,6 @@ struct AboutView: View {
         AboutOverrides.save(overrides)
     }
 
-    private func carrierLabel(_ index: Int) -> String {
-        guard carriers.count > index else { return "—" }
-        return "\(carriers[index]) \(AboutInfo.carrierVersion)"
-    }
-
     // MARK: - 行
 
     private func rowView(_ title: String, _ value: String, chevron: Bool) -> some View {
@@ -154,9 +177,7 @@ struct AboutView: View {
         let storageKey = key ?? title
         let value = overrides[storageKey] ?? defaultValue
         return Button {
-            editText = value
-            editingTitle = title
-            editingKey = storageKey
+            editTarget = EditTarget(key: storageKey, title: title, defaultValue: defaultValue)
         } label: {
             rowView(title, value, chevron: chevron)
                 .contentShape(Rectangle())
@@ -172,20 +193,38 @@ struct AboutView: View {
         }
     }
 
-    // MARK: - 编辑
-
-    private var editingBinding: Binding<Bool> {
+    private func editBinding(_ target: EditTarget) -> Binding<String> {
         Binding(
-            get: { editingKey != nil },
-            set: { if !$0 { editingKey = nil } }
+            get: { overrides[target.key] ?? target.defaultValue },
+            set: { newValue in
+                overrides[target.key] = newValue
+                AboutOverrides.save(overrides)
+            }
         )
     }
+}
 
-    private func saveEdit() {
-        guard let key = editingKey else { return }
-        overrides[key] = editText
-        AboutOverrides.save(overrides)
-        editingKey = nil
+private struct EditTarget: Identifiable, Hashable {
+    var id: String { key }
+    let key: String
+    let title: String
+    let defaultValue: String
+}
+
+/// 修改页：只有返回、标题和输入框
+struct EditValueView: View {
+    let title: String
+    @Binding var text: String
+
+    var body: some View {
+        List {
+            TextField(title, text: $text)
+                .font(.system(size: 17))
+                .frame(minHeight: RowMetrics.height)
+                .settingRowLayout(separatorLeading: 0)
+        }
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -231,5 +270,22 @@ struct WarrantyView: View {
             Button("保存") { dateText = draft }
             Button("取消", role: .cancel) {}
         }
+    }
+}
+
+/// 证书信任设置
+struct CertificateTrustView: View {
+    @AppStorage("trust.g3") private var trustG3 = false
+    @AppStorage("trust.g2") private var trustG2 = false
+
+    var body: some View {
+        List {
+            Section {
+                Toggle("Apple Root CA - G3", isOn: $trustG3)
+                Toggle("Apple Root CA - G2", isOn: $trustG2)
+            }
+        }
+        .navigationTitle("证书信任设置")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
