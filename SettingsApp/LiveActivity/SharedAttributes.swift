@@ -1,4 +1,5 @@
 import Foundation
+import ActivityKit
 
 /// 设备状态常驻
 struct DeviceStatusAttributes: ActivityAttributes {
