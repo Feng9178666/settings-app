@@ -113,21 +113,21 @@ struct AboutView: View {
     @ViewBuilder
     private var simSections: some View {
         if carriers.count >= 2 {
-            Section("主号") {
+            Section("主卡") {
                 editRow("网络", carriers[0], key: "主号网络")
                 editRow("运营商", carrierLabel(0), key: "主号运营商")
                 editRow("IMEI", AboutInfo.groupedIMEI(AboutInfo.imei), key: "主号IMEI")
                 editRow("ICCID", AboutInfo.iccid, key: "主号ICCID")
             }
 
-            Section("副号") {
+            Section("副卡") {
                 editRow("网络", carriers[1], key: "副号网络")
                 editRow("运营商", carrierLabel(1), key: "副号运营商")
                 editRow("IMEI2", AboutInfo.groupedIMEI(AboutInfo.imei2), key: "副号IMEI")
                 editRow("ICCID", AboutInfo.iccid2, key: "副号ICCID")
             }
         } else {
-            Section("正面 SIM 卡") {
+            Section("主卡") {
                 editRow("网络", carriers.first ?? "0", key: "SIM网络")
                 editRow("运营商", carrierLabel(0), key: "SIM运营商")
                 editRow("IMEI", AboutInfo.groupedIMEI(AboutInfo.imei), key: "SIMIMEI")
@@ -345,34 +345,46 @@ struct AnnouncementView: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
 
-            VStack(spacing: 12) {
+            VStack(spacing: 10) {
                 Button {
                     if let url = URL(string: "https://qm.qq.com/q/WVEPSkVrKS") {
                         UIApplication.shared.open(url)
                     }
                 } label: {
                     Text("进入交友群")
-                        .font(.system(size: 17, weight: .semibold))
+                        .font(.system(size: 16, weight: .semibold))
                         .frame(maxWidth: .infinity)
-                        .frame(height: 50)
+                        .frame(height: 40)
                 }
                 .buttonStyle(.borderedProminent)
+
+                Button {
+                    if let url = URL(string: "https://6778.top") {
+                        UIApplication.shared.open(url)
+                    }
+                } label: {
+                    Text("进入官网")
+                        .font(.system(size: 16))
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 40)
+                }
+                .buttonStyle(.bordered)
 
                 Button {
                     dismiss()
                 } label: {
                     Text(countdown > 0 ? "关闭（\(countdown)）" : "关闭")
-                        .font(.system(size: 17))
+                        .font(.system(size: 16))
                         .frame(maxWidth: .infinity)
-                        .frame(height: 50)
+                        .frame(height: 40)
                 }
                 .buttonStyle(.bordered)
                 .disabled(countdown > 0)
             }
         }
         .padding(.horizontal, 24)
-        .padding(.vertical, 28)
-        .presentationDetents([.height(300)])
+        .padding(.vertical, 22)
+        .presentationDetents([.height(360)])
         .interactiveDismissDisabled(true)
         .task {
             while countdown > 0 {
