@@ -278,6 +278,43 @@ enum AboutInfo {
         return String(format: "%.1f GB", gb)
     }
 
+    /// ICCID（SIM 卡号）
+    static var iccid: String {
+        if let value = MGestalt.answer("ICCID", "IntegratedCircuitCardIdentifier"), value.count >= 18 {
+            return value
+        }
+        return StableValue.cached("iccid") { "8986" + StableValue.digits(16) }
+    }
+
+    /// 副卡 ICCID
+    static var iccid2: String {
+        if let value = MGestalt.answer("ICCID2", "IntegratedCircuitCardIdentifier2"), value.count >= 18 {
+            return value
+        }
+        return StableValue.cached("iccid2") { "8986" + StableValue.digits(16) }
+    }
+
+    /// 运营商版本号
+    static var carrierVersion: String {
+        if let value = MGestalt.answer("CarrierBundleVersion", "CarrierVersion") { return value }
+        return StableValue.cached("carrierVersion") { "\(Int.random(in: 60 ... 80)).0" }
+    }
+
+    /// 运营商锁状态
+    static var carrierLock: String {
+        if let value = MGestalt.answer("CarrierLock"), value.count < 20 { return value }
+        return "无 SIM 卡限制"
+    }
+
+    /// IMEI 分组显示：35 945633 438869 2
+    static func groupedIMEI(_ raw: String) -> String {
+        let digits = raw.filter { $0.isNumber }
+        guard digits.count == 15 else { return raw }
+        let d = Array(digits)
+        func part(_ from: Int, _ to: Int) -> String { String(d[from..<to]) }
+        return "\(part(0, 2)) \(part(2, 8)) \(part(8, 14)) \(part(14, 15))"
+    }
+
     // MARK: 保修
 
     /// 有保修时给一年后的日期，已过期给一年前的日期

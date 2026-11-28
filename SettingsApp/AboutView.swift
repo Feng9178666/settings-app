@@ -1,40 +1,54 @@
 import SwiftUI
 import UIKit
 
-/// 「设置 → 通用 → 关于本机」：点任意一行可改里面的内容，保修那行点一下切换状态
+/// 「设置 → 通用 → 关于本机」：点任意一行可改里面的内容，保修那行点进去切换状态和日期
 struct AboutView: View {
     @State private var counts = MediaCounts()
     @State private var overrides: [String: String] = AboutOverrides.load()
-    @State private var warranty: String = UserDefaults.standard.string(forKey: "about.warranty") ?? "已过期"
+    @State private var warrantyActive: Bool = UserDefaults.standard.object(forKey: "about.warrantyActive") as? Bool ?? false
     @State private var editingKey: String?
+    @State private var editingTitle: String = ""
     @State private var editText = ""
 
     private var carriers: [String] { AboutInfo.carriers }
-
     private let warrantyDateKey = "到期日期"
-    private let warrantyDateManualKey = "about.warrantyDateManual"
 
     var body: some View {
         List {
             Section {
-                editRow("名称", AboutInfo.deviceName)
-                editRow("iOS 版本", AboutInfo.systemVersion)
+                editRow("名称", AboutInfo.deviceName, chevron: true)
+                editRow("iOS 版本", AboutInfo.systemVersion, chevron: true)
                 editRow("型号名称", AboutInfo.marketingName)
                 editRow("型号号码", AboutInfo.modelNumber)
                 editRow("序列号", AboutInfo.serialNumber)
             }
 
             Section {
-                Button {
-                    toggleWarranty()
+                NavigationLink {
+                    WarrantyView(
+                        active: Binding(
+                            get: { warrantyActive },
+                            set: { setWarrantyActive($0) }
+                        ),
+                        dateText: Binding(
+                            get: { warrantyDateText },
+                            set: { setWarrantyDate($0) }
+                        )
+                    )
                 } label: {
-                    rowView("保修", warranty)
-                        .contentShape(Rectangle())
+                    HStack(spacing: 8) {
+                        Text(warrantyActive ? "有限保修" : "保障已过期")
+                            .font(.system(size: 17))
+                            .foregroundStyle(.primary)
+                        Spacer(minLength: 8)
+                        if warrantyActive {
+                            Text("到期日期 \(warrantyDateText)")
+                                .font(.system(size: 17))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .frame(minHeight: RowMetrics.height)
                 }
-                .buttonStyle(.plain)
-                .settingRowLayout(separatorLeading: 0)
-
-                editRow(warrantyDateKey, defaultWarrantyDate)
             }
 
             Section {
@@ -51,21 +65,21 @@ struct AboutView: View {
                 editRow("蓝牙", AboutInfo.bluetoothAddress)
                 editRow("调制解调器固件", AboutInfo.modemFirmware)
                 editRow("SEID", AboutInfo.seid)
+                editRow("运营商锁", AboutInfo.carrierLock)
             }
 
-            Section {
-                editRow("主号", carriers.first ?? "—")
+            Section("主号") {
+                editRow("网络", carriers.first ?? "—", key: "主号网络")
+                editRow("运营商", carrierLabel(0), key: "主号运营商")
+                editRow("IMEI", AboutInfo.groupedIMEI(AboutInfo.imei), key: "主号IMEI")
+                editRow("ICCID", AboutInfo.iccid, key: "主号ICCID")
             }
 
-            Section {
-                editRow("副号", carriers.count > 1 ? carriers[1] : "—")
-            }
-
-            Section {
-                editRow("IMEI", AboutInfo.imei)
-                editRow("IMEI2", AboutInfo.imei2)
-                editRow("MEID", AboutInfo.meid)
-                editRow("EID", AboutInfo.eid)
+            Section("副号") {
+                editRow("网络", carriers.count > 1 ? carriers[1] : "—", key: "副号网络")
+                editRow("运营商", carrierLabel(1), key: "副号运营商")
+                editRow("IMEI2", AboutInfo.groupedIMEI(AboutInfo.imei2), key: "副号IMEI")
+                editRow("ICCID", AboutInfo.iccid2, key: "副号ICCID")
             }
         }
         .navigationTitle("关于本机")
@@ -74,7 +88,7 @@ struct AboutView: View {
             counts = await MediaCounts.load()
             ensureWarrantyDate()
         }
-        .alert("修改\(editingKey ?? "")", isPresented: editingBinding) {
+        .alert("修改\(editingTitle)", isPresented: editingBinding) {
             TextField("", text: $editText)
             Button("保存") { saveEdit() }
             Button("取消", role: .cancel) { editingKey = nil }
@@ -83,33 +97,43 @@ struct AboutView: View {
 
     // MARK: - 保修
 
-    private var defaultWarrantyDate: String {
-        overrides[warrantyDateKey] ?? AboutInfo.warrantyDate(active: warranty == "有保修")
+    private var warrantyDateText: String {
+        overrides[warrantyDateKey] ?? AboutInfo.warrantyDate(active: warrantyActive)
     }
 
-    private func toggleWarranty() {
-        warranty = (warranty == "有保修") ? "已过期" : "有保修"
-        UserDefaults.standard.set(warranty, forKey: "about.warranty")
-
-        let manual = UserDefaults.standard.bool(forKey: warrantyDateManualKey)
+    private func setWarrantyActive(_ active: Bool) {
+        warrantyActive = active
+        UserDefaults.standard.set(active, forKey: "about.warrantyActive")
+        let manual = UserDefaults.standard.bool(forKey: "about.warrantyDateManual")
         if !manual {
-            overrides[warrantyDateKey] = AboutInfo.warrantyDate(active: warranty == "有保修")
+            overrides[warrantyDateKey] = AboutInfo.warrantyDate(active: active)
             AboutOverrides.save(overrides)
         }
+    }
+
+    private func setWarrantyDate(_ text: String) {
+        overrides[warrantyDateKey] = text
+        AboutOverrides.save(overrides)
+        UserDefaults.standard.set(true, forKey: "about.warrantyDateManual")
     }
 
     private func ensureWarrantyDate() {
         if overrides[warrantyDateKey] == nil {
-            overrides[warrantyDateKey] = AboutInfo.warrantyDate(active: warranty == "有保修")
+            overrides[warrantyDateKey] = AboutInfo.warrantyDate(active: warrantyActive)
             AboutOverrides.save(overrides)
         }
     }
 
+    private func carrierLabel(_ index: Int) -> String {
+        guard carriers.count > index else { return "—" }
+        return "\(carriers[index]) \(AboutInfo.carrierVersion)"
+    }
+
     // MARK: - 行
 
-    private func rowView(_ key: String, _ value: String) -> some View {
+    private func rowView(_ title: String, _ value: String, chevron: Bool) -> some View {
         HStack(spacing: 8) {
-            Text(key)
+            Text(title)
                 .font(.system(size: 17))
                 .foregroundStyle(.primary)
             Spacer(minLength: 8)
@@ -117,17 +141,24 @@ struct AboutView: View {
                 .font(.system(size: 17))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.trailing)
+            if chevron {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.tertiary)
+            }
         }
         .frame(minHeight: RowMetrics.height)
     }
 
-    private func editRow(_ key: String, _ defaultValue: String) -> some View {
-        let value = overrides[key] ?? defaultValue
+    private func editRow(_ title: String, _ defaultValue: String, key: String? = nil, chevron: Bool = false) -> some View {
+        let storageKey = key ?? title
+        let value = overrides[storageKey] ?? defaultValue
         return Button {
             editText = value
-            editingKey = key
+            editingTitle = title
+            editingKey = storageKey
         } label: {
-            rowView(key, value)
+            rowView(title, value, chevron: chevron)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -154,9 +185,51 @@ struct AboutView: View {
         guard let key = editingKey else { return }
         overrides[key] = editText
         AboutOverrides.save(overrides)
-        if key == warrantyDateKey {
-            UserDefaults.standard.set(true, forKey: warrantyDateManualKey)
-        }
         editingKey = nil
+    }
+}
+
+/// 保修详情：开关状态 + 到期日期
+struct WarrantyView: View {
+    @Binding var active: Bool
+    @Binding var dateText: String
+
+    @State private var editing = false
+    @State private var draft = ""
+
+    var body: some View {
+        List {
+            Section {
+                Toggle("有限保修", isOn: $active)
+            }
+
+            Section {
+                Button {
+                    draft = dateText
+                    editing = true
+                } label: {
+                    HStack(spacing: 8) {
+                        Text("到期日期")
+                            .font(.system(size: 17))
+                            .foregroundStyle(.primary)
+                        Spacer(minLength: 8)
+                        Text(dateText)
+                            .font(.system(size: 17))
+                            .foregroundStyle(.secondary)
+                    }
+                    .frame(minHeight: RowMetrics.height)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .settingRowLayout(separatorLeading: 0)
+            }
+        }
+        .navigationTitle("保修")
+        .navigationBarTitleDisplayMode(.inline)
+        .alert("修改到期日期", isPresented: $editing) {
+            TextField("", text: $draft)
+            Button("保存") { dateText = draft }
+            Button("取消", role: .cancel) {}
+        }
     }
 }
