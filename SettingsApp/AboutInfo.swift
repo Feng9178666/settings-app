@@ -323,7 +323,7 @@ enum AboutInfo {
         let date = Calendar.current.date(byAdding: .year, value: years, to: Date()) ?? Date()
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "zh_CN")
-        formatter.dateFormat = "yyyy年M月d日"
+        formatter.dateFormat = "yyyy/M/d"
         return formatter.string(from: date)
     }
 

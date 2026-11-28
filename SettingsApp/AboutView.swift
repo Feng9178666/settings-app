@@ -49,6 +49,7 @@ struct AboutView: View {
                     }
                     .frame(minHeight: RowMetrics.height)
                 }
+                .settingRowLayout(separatorLeading: 0)
             }
 
             Section {
@@ -118,10 +119,9 @@ struct AboutView: View {
     }
 
     private func ensureWarrantyDate() {
-        if overrides[warrantyDateKey] == nil {
-            overrides[warrantyDateKey] = AboutInfo.warrantyDate(active: warrantyActive)
-            AboutOverrides.save(overrides)
-        }
+        if let existing = overrides[warrantyDateKey], !existing.contains("年") { return }
+        overrides[warrantyDateKey] = AboutInfo.warrantyDate(active: warrantyActive)
+        AboutOverrides.save(overrides)
     }
 
     private func carrierLabel(_ index: Int) -> String {
