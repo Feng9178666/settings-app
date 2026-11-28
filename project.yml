@@ -19,22 +19,53 @@ targets:
     deploymentTarget: "18.0"
     sources:
       - path: SettingsApp
+    dependencies:
+      - target: SettingsWidgets
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.lxp.systemsettings
         PRODUCT_NAME: SettingsApp
-        MARKETING_VERSION: "2.6.1"
-        CURRENT_PROJECT_VERSION: "16"
+        MARKETING_VERSION: "2.7.0"
+        CURRENT_PROJECT_VERSION: "17"
         GENERATE_INFOPLIST_FILE: "YES"
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         INFOPLIST_KEY_CFBundleDisplayName: 设置
+        INFOPLIST_KEY_UILaunchScreen_Generation: "YES"
+        INFOPLIST_KEY_NSSupportsLiveActivities: "YES"
         INFOPLIST_KEY_NSPhotoLibraryUsageDescription: 用于统计照片和视频数量，与系统「关于本机」一致。
         INFOPLIST_KEY_NSAppleMusicUsageDescription: 用于统计歌曲数量，与系统「关于本机」一致。
-        INFOPLIST_KEY_UILaunchScreen_Generation: "YES"
         INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: "YES"
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGNING_ALLOWED: "NO"
+        CODE_SIGN_IDENTITY: ""
+
+  SettingsWidgets:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "18.0"
+    sources:
+      - path: SettingsWidgets
+      - path: SettingsApp/LiveActivity/SharedAttributes.swift
+    info:
+      path: SettingsWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: 设置小组件
+        NSSupportsLiveActivities: true
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lxp.systemsettings.widgets
+        PRODUCT_NAME: SettingsWidgets
+        MARKETING_VERSION: "2.7.0"
+        CURRENT_PROJECT_VERSION: "17"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SKIP_INSTALL: "YES"
         CODE_SIGN_STYLE: Manual
         CODE_SIGNING_REQUIRED: "NO"
         CODE_SIGNING_ALLOWED: "NO"
@@ -45,6 +76,7 @@ schemes:
     build:
       targets:
         SettingsApp: all
+        SettingsWidgets: all
     run:
       config: Debug
     archive:

@@ -71,6 +71,17 @@ enum DeviceInfo {
         }
     }
 
+    static var batteryPercent: Int {
+        UIDevice.current.isBatteryMonitoringEnabled = true
+        let level = UIDevice.current.batteryLevel
+        return level >= 0 ? Int((level * 100).rounded()) : 0
+    }
+
+    static var memoryText: String {
+        let gb = Double(ProcessInfo.processInfo.physicalMemory) / 1_000_000_000
+        return String(format: "%.0f GB", gb)
+    }
+
     static func bytes(_ value: Int64) -> String {
         let f = ByteCountFormatter()
         f.countStyle = .file
