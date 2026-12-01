@@ -9,8 +9,11 @@ struct AboutView: View {
     @State private var editTarget: EditTarget?
     @State private var showAnnouncement = false
     @AppStorage("announcement.shown") private var announcementShown = false
+    /// 型号行显示方式：有的机器是「型号号码」，有的是「型号」
+    @AppStorage("about.modelStyle") private var modelStyleRaw: String = ModelStyle.number.rawValue
 
     private var carriers: [String] { AboutInfo.carriers }
+    private var modelStyle: ModelStyle { ModelStyle(rawValue: modelStyleRaw) ?? .number }
     private let warrantyDateKey = "到期日期"
 
     var body: some View {
@@ -19,7 +22,7 @@ struct AboutView: View {
                 editRow("名称", AboutInfo.deviceName, chevron: true)
                 editRow("iOS 版本", AboutInfo.systemVersion, chevron: true)
                 editRow("型号名称", AboutInfo.marketingName)
-                editRow("型号号码", AboutInfo.modelNumber)
+                editRow(modelStyle.title, modelStyle == .number ? AboutInfo.modelNumber : AboutInfo.regulatoryModel)
                 editRow("序列号", AboutInfo.serialNumber)
             }
 
@@ -72,6 +75,25 @@ struct AboutView: View {
             simSections
 
             Section {
+                NavigationLink {
+                    ModelStyleView(styleRaw: $modelStyleRaw)
+                } label: {
+                    HStack(spacing: 8) {
+                        Text("型号显示")
+                            .font(.system(size: 17))
+                            .foregroundStyle(.primary)
+                        Spacer(minLength: 8)
+                        Text(modelStyle.title)
+                            .font(.system(size: 17))
+                            .foregroundStyle(.secondary)
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(.tertiary)
+                    }
+                    .frame(minHeight: RowMetrics.height)
+                }
+                .settingRowLayout(separatorLeading: 0)
+
                 NavigationLink {
                     LiveActivityView()
                 } label: {
@@ -401,5 +423,65 @@ struct AnnouncementView: View {
                 countdown -= 1
             }
         }
+    }
+}
+
+/// 型号行的两种叫法：老机型统一叫「型号号码」，部分机型叫「型号」并显示监管编号
+enum ModelStyle: String, CaseIterable, Identifiable {
+    case number
+    case model
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .number: return "型号号码"
+        case .model: return "型号"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .number: return "显示 M…CH/A 这种型号号码"
+        case .model: return "显示 A3xxx 这种监管机型编号"
+        }
+    }
+}
+
+/// 选「型号号码」还是「型号」
+struct ModelStyleView: View {
+    @Binding var styleRaw: String
+
+    var body: some View {
+        List {
+            ForEach(ModelStyle.allCases) { style in
+                Button {
+                    styleRaw = style.rawValue
+                } label: {
+                    HStack(spacing: 8) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(style.title)
+                                .font(.system(size: 17))
+                                .foregroundStyle(.primary)
+                            Text(style.detail)
+                                .font(.system(size: 13))
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 8)
+                        if styleRaw == style.rawValue {
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(.tint)
+                        }
+                    }
+                    .frame(minHeight: RowMetrics.height)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .settingRowLayout(separatorLeading: 0)
+            }
+        }
+        .navigationTitle("型号显示")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
