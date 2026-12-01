@@ -76,14 +76,6 @@ struct AboutView: View {
             simSections
 
             Section {
-                NavigationLink {
-                    LiveActivityView()
-                } label: {
-                    Text("实时活动")
-                        .font(.system(size: 17))
-                        .frame(minHeight: RowMetrics.height)
-                }
-                .settingRowLayout(separatorLeading: 0)
 
                 NavigationLink {
                     CertificateTrustView()
