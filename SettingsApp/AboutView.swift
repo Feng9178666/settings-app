@@ -75,23 +75,20 @@ struct AboutView: View {
             simSections
 
             Section {
-                NavigationLink {
-                    ModelStyleView(styleRaw: $modelStyleRaw)
-                } label: {
-                    HStack(spacing: 8) {
-                        Text("型号标题")
-                            .font(.system(size: 17))
-                            .foregroundStyle(.primary)
-                        Spacer(minLength: 8)
-                        Text(modelStyle.title)
-                            .font(.system(size: 17))
-                            .foregroundStyle(.secondary)
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(.tertiary)
+                HStack(spacing: 8) {
+                    Text("型号标题")
+                        .font(.system(size: 17))
+                        .foregroundStyle(.primary)
+                    Spacer(minLength: 8)
+                    Picker("型号标题", selection: $modelStyleRaw) {
+                        Text("型号号码").tag(ModelStyle.number.rawValue)
+                        Text("型号").tag(ModelStyle.model.rawValue)
                     }
-                    .frame(minHeight: RowMetrics.height)
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .frame(width: 168)
                 }
+                .frame(minHeight: RowMetrics.height)
                 .settingRowLayout(separatorLeading: 0)
 
                 NavigationLink {
@@ -440,48 +437,5 @@ enum ModelStyle: String, CaseIterable, Identifiable {
         }
     }
 
-    var detail: String {
-        switch self {
-        case .number: return "这一行标题显示为「型号号码」"
-        case .model: return "这一行标题显示为「型号」"
-        }
-    }
 }
 
-/// 选「型号号码」还是「型号」
-struct ModelStyleView: View {
-    @Binding var styleRaw: String
-
-    var body: some View {
-        List {
-            ForEach(ModelStyle.allCases) { style in
-                Button {
-                    styleRaw = style.rawValue
-                } label: {
-                    HStack(spacing: 8) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(style.title)
-                                .font(.system(size: 17))
-                                .foregroundStyle(.primary)
-                            Text(style.detail)
-                                .font(.system(size: 13))
-                                .foregroundStyle(.secondary)
-                        }
-                        Spacer(minLength: 8)
-                        if styleRaw == style.rawValue {
-                            Image(systemName: "checkmark")
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(.tint)
-                        }
-                    }
-                    .frame(minHeight: RowMetrics.height)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .settingRowLayout(separatorLeading: 0)
-            }
-        }
-        .navigationTitle("型号标题")
-        .navigationBarTitleDisplayMode(.inline)
-    }
-}
