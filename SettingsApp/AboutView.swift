@@ -15,6 +15,7 @@ struct AboutView: View {
     private var carriers: [String] { AboutInfo.carriers }
     private var modelStyle: ModelStyle { ModelStyle(rawValue: modelStyleRaw) ?? .number }
     private let warrantyDateKey = "到期日期"
+    private let modelKey = "型号号码"
 
     var body: some View {
         List {
@@ -22,7 +23,7 @@ struct AboutView: View {
                 editRow("名称", AboutInfo.deviceName, chevron: true)
                 editRow("iOS 版本", AboutInfo.systemVersion, chevron: true)
                 editRow("型号名称", AboutInfo.marketingName)
-                editRow(modelStyle.title, AboutInfo.modelNumber, key: "型号号码")
+                editRow(modelStyle.title, AboutInfo.modelNumber, key: modelKey)
                 editRow("序列号", AboutInfo.serialNumber)
             }
 
@@ -75,22 +76,6 @@ struct AboutView: View {
             simSections
 
             Section {
-                HStack(spacing: 8) {
-                    Text("型号标题")
-                        .font(.system(size: 17))
-                        .foregroundStyle(.primary)
-                    Spacer(minLength: 8)
-                    Picker("型号标题", selection: $modelStyleRaw) {
-                        Text("型号号码").tag(ModelStyle.number.rawValue)
-                        Text("型号").tag(ModelStyle.model.rawValue)
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .frame(width: 168)
-                }
-                .frame(minHeight: RowMetrics.height)
-                .settingRowLayout(separatorLeading: 0)
-
                 NavigationLink {
                     LiveActivityView()
                 } label: {
@@ -132,7 +117,11 @@ struct AboutView: View {
             AnnouncementView()
         }
         .navigationDestination(item: $editTarget) { target in
-            EditValueView(title: target.title, text: editBinding(target))
+            if target.key == modelKey {
+                EditValueView(title: modelStyle.title, text: editBinding(target), modelStyleRaw: $modelStyleRaw)
+            } else {
+                EditValueView(title: target.title, text: editBinding(target))
+            }
         }
     }
 
@@ -260,12 +249,33 @@ private struct EditTarget: Identifiable, Hashable {
 struct EditValueView: View {
     let title: String
     @Binding var text: String
+    var modelStyleRaw: Binding<String>? = nil
 
     @FocusState private var focused: Bool
     @Environment(\.dismiss) private var dismiss
 
+    private var currentTitle: String {
+        guard let modelStyleRaw else { return title }
+        return ModelStyle(rawValue: modelStyleRaw.wrappedValue)?.title ?? title
+    }
+
     var body: some View {
         List {
+            if let modelStyleRaw {
+                Section {
+                    Picker("标题", selection: modelStyleRaw) {
+                        Text("型号号码").tag(ModelStyle.number.rawValue)
+                        Text("型号").tag(ModelStyle.model.rawValue)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .frame(minHeight: RowMetrics.height)
+                    .settingRowLayout(separatorLeading: 0)
+                } header: {
+                    Text("这一行的标题")
+                }
+            }
+
             HStack(spacing: 8) {
                 TextField(title, text: $text)
                     .font(.system(size: 17))
@@ -287,7 +297,7 @@ struct EditValueView: View {
             .frame(minHeight: RowMetrics.height)
             .settingRowLayout(separatorLeading: 0)
         }
-        .navigationTitle(title)
+        .navigationTitle(currentTitle)
         .navigationBarTitleDisplayMode(.inline)
         .task {
             try? await Task.sleep(nanoseconds: 350_000_000)
